@@ -7,3 +7,6 @@ local.properties
 secrets.properties
 *.iml
 *.apk
+/CalleClara-src/
+/CalleClara-src.zip
+/src.zip

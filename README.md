@@ -6,6 +6,7 @@ Primera versión de una app Android en Kotlin para reportar baches y fallas de a
 
 - Crear un reporte con categoría, descripción y foto tomada con la cámara del teléfono.
 - Obtener la ubicación actual con GPS al guardar el reporte.
+- Centrar el mapa en la ubicación actual con el botón «Mi ubicación».
 - Guardar reportes y fotografías localmente en SQLite y en el almacenamiento privado de la app.
 - Sincronizar tipo, descripción, ubicación y fecha con Supabase; los reportes pendientes se conservan localmente si no hay conexión.
 - Consultar la lista de reportes.

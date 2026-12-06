@@ -78,6 +78,7 @@ import com.google.android.gms.tasks.CancellationTokenSource
 import okhttp3.OkHttpClient
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.module.http.HttpRequestUtil
@@ -397,10 +398,65 @@ private fun TypeChoice(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
+@SuppressLint("MissingPermission")
 private fun MapScreen(reports: List<Report>) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val locationClient = remember { LocationServices.getFusedLocationProviderClient(context) }
     var mapView by remember { mutableStateOf<MapView?>(null) }
     var reportSource by remember { mutableStateOf<GeoJsonSource?>(null) }
+    var locationPermissionResult by remember { mutableStateOf<Boolean?>(null) }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) { permissions ->
+        locationPermissionResult = permissions.values.any { it }
+    }
+
+    fun centerOnLocation(location: Location?) {
+        if (location == null) {
+            Toast.makeText(context, "No se pudo obtener tu ubicación. Activa el GPS e inténtalo de nuevo.", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        val activeMapView = mapView
+        if (activeMapView == null) {
+            Toast.makeText(context, "El mapa todavía está cargando. Inténtalo de nuevo.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        activeMapView.getMapAsync { map ->
+            map.animateCamera(
+                CameraUpdateFactory.newLatLngZoom(
+                    LatLng(location.latitude, location.longitude),
+                    16.0,
+                ),
+            )
+        }
+    }
+
+    fun getCurrentLocation() {
+        locationClient.getCurrentLocation(
+            Priority.PRIORITY_HIGH_ACCURACY,
+            CancellationTokenSource().token,
+        ).addOnSuccessListener { currentLocation ->
+            if (currentLocation != null) {
+                centerOnLocation(currentLocation)
+            } else {
+                locationClient.lastLocation.addOnSuccessListener(::centerOnLocation)
+            }
+        }.addOnFailureListener {
+            Toast.makeText(context, "No se pudo leer el GPS. Revisa los permisos e inténtalo de nuevo.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    LaunchedEffect(locationPermissionResult) {
+        when (locationPermissionResult) {
+            true -> getCurrentLocation()
+            false -> Toast.makeText(context, "Permite el acceso a la ubicación para centrar el mapa.", Toast.LENGTH_LONG).show()
+            null -> Unit
+        }
+        locationPermissionResult = null
+    }
 
     Box(Modifier.fillMaxSize()) {
         AndroidView(
@@ -431,6 +487,36 @@ private fun MapScreen(reports: List<Report>) {
                 }
             },
         )
+
+        Button(
+            onClick = {
+                if (hasLocationPermission(context)) {
+                    getCurrentLocation()
+                } else {
+                    locationPermissionLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION,
+                        ),
+                    )
+                }
+            },
+            modifier = Modifier.align(Alignment.TopEnd).padding(16.dp),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color.White,
+                contentColor = Green,
+            ),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("⌖", fontSize = 18.sp)
+                Text("Mi ubicación", fontWeight = FontWeight.SemiBold)
+            }
+        }
 
         Surface(
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 88.dp),
